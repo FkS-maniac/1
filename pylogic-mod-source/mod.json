@@ -1,0 +1,11 @@
+{
+  "name": "pylogic",
+  "displayName": "PyLogic",
+  "author": "PyLogic Team",
+  "version": "1.0",
+  "minGameVersion": "154",
+  "main": "pylogic.PyLogicMod",
+  "java": true,
+  "hidden": false,
+  "description": "RU: Блок «Python-консоль» - микропроцессор, программируемый на Python (встроенный интерпретатор MiniPy, опционально Jython). EN: Adds the \"Python Console\" block - a processor you program in Python (built-in MiniPy interpreter, optional Jython)."
+}

@@ -1,0 +1,60 @@
+plugins{
+    id 'java'
+}
+
+version = '1.0'
+
+sourceCompatibility = JavaVersion.VERSION_17
+targetCompatibility = JavaVersion.VERSION_17
+
+repositories{
+    mavenCentral()
+    maven{ url 'https://raw.githubusercontent.com/Zelaux/Repo/master/repository' }
+    maven{ url 'https://jitpack.io' }
+}
+
+dependencies{
+    compileOnly "com.github.Anuken.Arc:arc-core:$arcVersion"
+    compileOnly "com.github.Anuken.Mindustry:core:$mindustryVersion"
+}
+
+tasks.withType(JavaCompile){
+    options.encoding = 'UTF-8'
+    options.release = 17
+}
+
+// ./gradlew jar  ->  build/libs/pylogic.jar (desktop: классы + assets + mod.json)
+jar{
+    archiveFileName = "${modName}Desktop.jar"
+    from{ configurations.runtimeClasspath.collect{ it.isDirectory() ? it : zipTree(it) } }
+    from(rootDir){ include 'mod.json' }
+    from("assets"){ include '**' }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+// ./gradlew deploy -> build/libs/pylogic.jar (desktop + Android dex). Нужны ANDROID_HOME и build-tools с d8.
+task dexJar{
+    dependsOn jar
+    doLast{
+        def sdk = System.getenv('ANDROID_HOME') ?: System.getenv('ANDROID_SDK_ROOT')
+        if(!sdk) throw new GradleException('Set ANDROID_HOME (Android SDK with build-tools and a platform) to build the Android jar')
+        def bt = new File(sdk, 'build-tools').listFiles().findAll{ it.isDirectory() }.sort{ it.name }.last()
+        def plat = new File(sdk, 'platforms').listFiles().findAll{ it.name.startsWith('android-') }.sort{ it.name }.last()
+        def win = System.getProperty('os.name').toLowerCase().contains('win')
+        def d8 = new File(bt, win ? 'd8.bat' : 'd8')
+        def args = [d8.absolutePath, '--release', '--min-api', '14', '--lib', new File(plat, 'android.jar').absolutePath]
+        configurations.compileClasspath.files.each{ args += ['--classpath', it.absolutePath] }
+        def out = new File(buildDir, 'tmp/dex'); out.mkdirs()
+        args += ['--output', new File(out, 'dex.zip').absolutePath, jar.archiveFile.get().asFile.absolutePath]
+        def p = new ProcessBuilder(args).inheritIO().start()
+        if(p.waitFor() != 0) throw new GradleException('d8 failed')
+    }
+}
+
+task deploy(type: Jar){
+    dependsOn dexJar
+    archiveFileName = "${modName}.jar"
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from{ zipTree(jar.archiveFile.get().asFile) }
+    from{ zipTree(new File(buildDir, 'tmp/dex/dex.zip')) }
+}
